@@ -1,20 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { getProductById } from "@/lib/products";
 
-const productPrices: Record<number, number> = {
-  1: 699,
-  2: 699,
-  3: 699,
-  4: 599,
-  5: 599,
+type CartItem = {
+  id?: number;
+  productId?: number;
+  name?: string;
+  price?: number | null;
+  size?: string;
+  color?: string;
+  quantity?: number;
 };
+
+const EMPTY_CART: CartItem[] = [];
+let lastRawCart: string | null = null;
+let lastParsedCart: CartItem[] = EMPTY_CART;
+
+function getCartSnapshot(): CartItem[] {
+  const raw = localStorage.getItem("hbs-cart");
+  if (raw === lastRawCart) return lastParsedCart;
+  lastRawCart = raw;
+  if (!raw) {
+    lastParsedCart = EMPTY_CART;
+    return lastParsedCart;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    lastParsedCart = Array.isArray(parsed) ? parsed : EMPTY_CART;
+  } catch {
+    lastParsedCart = EMPTY_CART;
+  }
+  return lastParsedCart;
+}
+
+function getServerCartSnapshot(): CartItem[] {
+  return EMPTY_CART;
+}
+
+function subscribeToCart(callback: () => void) {
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function resolveItemProduct(item: CartItem) {
+  return getProductById(Number(item.id ?? item.productId));
+}
 
 export default function Checkout() {
   const router = useRouter();
 
-  const [cart, setCart] = useState<any[]>([]);
+  const cart = useSyncExternalStore(
+    subscribeToCart,
+    getCartSnapshot,
+    getServerCartSnapshot
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -29,25 +70,16 @@ export default function Checkout() {
     paymentMethod: "cod",
   });
 
-  useEffect(() => {
-    const saved = localStorage.getItem("hbs-cart");
+  function getPrice(item: CartItem) {
+    return resolveItemProduct(item)?.price ?? 0;
+  }
 
-    if (saved) {
-      try {
-        setCart(JSON.parse(saved));
-      } catch {
-        setCart([]);
-      }
-    }
-  }, []);
-
-  function getPrice(item: any) {
-    return productPrices[Number(item.id)] || 0;
+  function getName(item: CartItem) {
+    return resolveItemProduct(item)?.name ?? item.name ?? "Unknown product";
   }
 
   const total = cart.reduce(
-    (sum, item) =>
-      sum + getPrice(item) * Number(item.quantity || 1),
+    (sum, item) => sum + getPrice(item) * Number(item.quantity || 1),
     0
   );
 
@@ -64,8 +96,20 @@ export default function Checkout() {
       return;
     }
 
-    if (total <= 0) {
-      setError("Product price is invalid.");
+    const orderItems = cart.map((item) => {
+      const product = resolveItemProduct(item);
+      return {
+        productId: product?.id ?? Number(item.id ?? item.productId),
+        name: product?.name ?? item.name,
+        price: product?.price ?? 0,
+        size: item.size,
+        color: item.color,
+        quantity: Number(item.quantity || 1),
+      };
+    });
+
+    if (orderItems.some((item) => !item.name || item.price <= 0)) {
+      setError("One or more items in your bag are invalid.");
       return;
     }
 
@@ -77,14 +121,7 @@ export default function Checkout() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          items: cart.map((item) => ({
-            productId: Number(item.id),
-            name: item.name,
-            price: getPrice(item),
-            size: item.size,
-            color: item.color,
-            quantity: Number(item.quantity || 1),
-          })),
+          items: orderItems,
         }),
       });
 
@@ -114,7 +151,7 @@ export default function Checkout() {
 
       {cart.map((item, i) => (
         <div key={i} className="border-b border-gray-700 py-3">
-          {item.name} — Size: {item.size} — Color: {item.color}
+          {getName(item)} — Size: {item.size} — Color: {item.color}
           <div>{getPrice(item)} EGP</div>
         </div>
       ))}

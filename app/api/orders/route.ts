@@ -1,5 +1,36 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getProductById } from "@/lib/products";
+
+const ALLOWED_PAYMENT_METHODS = new Set(["cod", "card"]);
+
+type OrderItemInput = {
+  productId?: unknown;
+  size?: unknown;
+  color?: unknown;
+  quantity?: unknown;
+};
+
+type ValidatedOrderItem = {
+  productId: number;
+  name: string;
+  price: number;
+  size: string;
+  color: string;
+  quantity: number;
+};
+
+function readRequiredString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function readOptionalString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 export async function GET(request: Request) {
   try {
@@ -31,21 +62,30 @@ export async function GET(request: Request) {
     );
   }
 }
+
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    let body: Record<string, unknown>;
 
-    const {
-      name,
-      phone,
-      phone2,
-      governorate,
-      city,
-      address,
-      notes,
-      paymentMethod,
-      items,
-    } = body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON payload." },
+        { status: 400 }
+      );
+    }
+
+    const name = readRequiredString(body.name);
+    const phone = readRequiredString(body.phone);
+    const phone2 = readOptionalString(body.phone2);
+    const governorate = readRequiredString(body.governorate);
+    const city = readRequiredString(body.city);
+    const address = readRequiredString(body.address);
+    const notes = readOptionalString(body.notes);
+    const paymentMethod =
+      typeof body.paymentMethod === "string" ? body.paymentMethod : "cod";
+    const items = body.items;
 
     if (
       !name ||
@@ -62,9 +102,61 @@ export async function POST(request: Request) {
       );
     }
 
-    const total = items.reduce(
-      (sum: number, item: any) =>
-        sum + Number(item.price) * Number(item.quantity || 1),
+    if (!ALLOWED_PAYMENT_METHODS.has(paymentMethod)) {
+      return NextResponse.json(
+        { error: "Invalid payment method." },
+        { status: 400 }
+      );
+    }
+
+    const validatedItems: ValidatedOrderItem[] = [];
+
+    for (const rawItem of items as OrderItemInput[]) {
+      const productId = Number(rawItem?.productId);
+      const product = Number.isInteger(productId)
+        ? getProductById(productId)
+        : undefined;
+
+      if (!product) {
+        return NextResponse.json(
+          { error: `Invalid product ID: ${String(rawItem?.productId)}.` },
+          { status: 400 }
+        );
+      }
+
+      const size = readRequiredString(rawItem?.size);
+      const color = readRequiredString(rawItem?.color);
+      const quantity =
+        rawItem?.quantity === undefined || rawItem?.quantity === null
+          ? 1
+          : Number(rawItem.quantity);
+
+      if (!size || !color) {
+        return NextResponse.json(
+          { error: `Missing size or color for ${product.name}.` },
+          { status: 400 }
+        );
+      }
+
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        return NextResponse.json(
+          { error: `Invalid quantity for ${product.name}.` },
+          { status: 400 }
+        );
+      }
+
+      validatedItems.push({
+        productId: product.id,
+        name: product.name,
+        price: product.price,
+        size,
+        color,
+        quantity,
+      });
+    }
+
+    const total = validatedItems.reduce(
+      (sum, item) => sum + item.price * item.quantity,
       0
     );
 
@@ -72,22 +164,15 @@ export async function POST(request: Request) {
       data: {
         name,
         phone,
-        phone2: phone2 || null,
+        phone2,
         governorate,
         city,
         address,
-        notes: notes || null,
-        paymentMethod: paymentMethod || "cod",
+        notes,
+        paymentMethod,
         total,
         items: {
-          create: items.map((item: any) => ({
-            productId: Number(item.productId),
-            name: item.name,
-            price: Number(item.price),
-            size: item.size,
-            color: item.color,
-            quantity: Number(item.quantity || 1),
-          })),
+          create: validatedItems,
         },
       },
     });
