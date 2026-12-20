@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  name          String
+  phone         String
+  phone2        String?
+  governorate   String
+  city          String
+  address       String
+  notes         String?
+  paymentMethod String      @default("cod")
+  total         Int
+  status        String      @default("pending")
+  createdAt     DateTime    @default(now())
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id        Int    @id @default(autoincrement())
+  productId Int
+  name      String
+  price     Int
+  size      String
+  color     String
+  quantity  Int    @default(1)
+  orderId   Int
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}

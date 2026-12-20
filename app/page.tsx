@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -21,7 +22,7 @@ price: 699,
 price: 699,
     category: "Hoodies",
     image: "/Hoodie.hadydy.png",
-    colors: ["Black"],
+    colors: ["dark gray"],
     sizes: ["M", "L", "XL", "2XL"],
   },
   {
@@ -31,7 +32,7 @@ price: 699,
 price: 699,
     category: "Hoodies",
     image: "/Hoodie.zeti.png",
-    colors: ["Black"],
+    colors: ["olive"],
     sizes: ["M", "L", "XL", "2XL"],
   },
   {
@@ -51,7 +52,7 @@ price: 599,
 price: 599,
     category: "Pants",
     image: "/Pants.bony.png",
-    colors: ["White"],
+    colors: ["bony"],
     sizes: ["M", "L", "XL", "2XL"],
   },
 ];
@@ -59,13 +60,26 @@ price: 599,
 export default function Home() {
   const router = useRouter();
 
-  const [cart, setCart] = useState<{id:number; size:string; color:string}[]>([]);
+  const [cart, setCart] = useState<{id:number; name:string; price:number; image:string; size:string; color:string}[]>([]);
+  useEffect(() => {
+  const savedCart = localStorage.getItem("hbs-cart");
+
+  if (savedCart) {
+    setCart(JSON.parse(savedCart));
+  }
+}, []);
+
+useEffect(() => {
+  localStorage.setItem("hbs-cart", JSON.stringify(cart));
+}, [cart]);
   const [category, setCategory] = useState("All");
   const [selected, setSelected] = useState<number | null>(null);
   const [size, setSize] = useState("L");
   const [color, setColor] = useState("Black");
   const [showCart, setShowCart] = useState(false);
-
+useEffect(() => {
+  localStorage.setItem("hbs-cart", JSON.stringify(cart));
+}, [cart]);
   const filtered = category === "All" ? products : products.filter(p => p.category === category);
   const total = cart.reduce((sum, item) => sum + (products.find(p => p.id === item.id)?.price || 0), 0);
   
@@ -116,14 +130,13 @@ export default function Home() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
           {filtered.map(p => (
             <article key={p.id}>
-              <button onClick={() => router.push(`/product/${p.id}`)} className="w-full text-left">
-               <img src={p.image} alt={p.name} className="w-full h-80 object-cover bg-gray-900" />
+<img src={p.image} alt={p.name} className="w-full h-80 object-cover bg-gray-900" />
                 <h3 className="font-bold mt-4">{p.name}</h3>
                 <div className="mt-2 flex flex-col">
   <span className="text-gray-500 line-through text-sm">{p.oldPrice} EGP</span>
   <span className="text-white font-bold text-lg">{p.price} EGP</span>
 </div>
-              </button>
+             
               <button onClick={() => {setSelected(p.id); setSize("L"); setColor(p.colors[0]);}} className="w-full border border-white/30 py-3 mt-4 text-xs tracking-widest hover:bg-white hover:text-black">
                 SELECT OPTIONS
               </button>
@@ -149,7 +162,30 @@ export default function Home() {
                 <button key={c} onClick={() => setColor(c)} className={`border px-5 py-2 ${color === c ? "bg-white text-black" : ""}`}>{c}</button>
               ))}
             </div>
-            <button onClick={() => {setCart([...cart,{id:selected,size,color}]);setSelected(null);}} className="w-full bg-white text-black py-4 font-bold">ADD TO BAG</button>
+           <button
+  onClick={() => {
+    const product = products.find((p) => p.id === selected);
+
+    if (!product) return;
+
+    setCart([
+      ...cart,
+      {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.image,
+        size,
+        color,
+      },
+    ]);
+
+    setSelected(null);
+  }}
+  className="w-full bg-white text-black py-4 font-bold"
+>
+  ADD TO BAG
+</button>
           </div>
         </div>
       )}
@@ -167,7 +203,12 @@ export default function Home() {
               </div>;
             })}
             <p className="text-xl font-bold mt-8">TOTAL: {total} EGP</p>
-            <p className="text-xs text-gray-500 mt-5">Checkout and payment integration will be added in the next stage.</p>
+            <button
+  onClick={() => router.push("/checkout")}
+  className="w-full bg-white text-black py-4 mt-6 font-bold"
+>
+  PROCEED TO CHECKOUT
+</button>
           </div>
         </div>
       )}
