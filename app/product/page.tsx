@@ -46,12 +46,12 @@ const products = [
   },
   {
     id: 5,
-    name: "HBS Bony Pants",
+    name: "HBS Brown Pants",
     oldPrice: 799,
     price: 599,
     category: "Pants",
     image: "/Pants.bony.png",
-    colors: ["White"],
+    colors: ["Brown"],
     sizes: ["M", "L", "XL", "2XL"],
   },
 ];
