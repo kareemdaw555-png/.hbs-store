@@ -130,7 +130,7 @@ useEffect(() => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7">
           {filtered.map(p => (
             <article key={p.id}>
-<img src={p.image} alt={p.name} className="w-full h-80 object-cover bg-gray-900" />
+<img src={p.image} alt={p.name} className="w-full h-80 object-contain bg-white p-2" />
                 <h3 className="font-bold mt-4">{p.name}</h3>
                 <div className="mt-2 flex flex-col">
   <span className="text-gray-500 line-through text-sm">{p.oldPrice} EGP</span>
