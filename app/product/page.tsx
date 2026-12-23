@@ -37,8 +37,8 @@ const products = [
   {
     id: 4,
     name: "HBS Black Pants",
-    oldPrice: 799,
-    price: 599,
+    oldPrice: 749,
+    price: 549,
     category: "Pants",
     image: "/Pants.black.png",
     colors: ["Black"],
@@ -47,8 +47,8 @@ const products = [
   {
     id: 5,
     name: "HBS Brown Pants",
-    oldPrice: 799,
-    price: 599,
+    oldPrice: 749,
+    price: 549,
     category: "Pants",
     image: "/Pants.bony.png",
     colors: ["Brown"],
